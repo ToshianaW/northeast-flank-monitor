@@ -578,7 +578,7 @@ export async function mergeEventInto(
           source_ids: sources.map((source) => source.source_id),
           previous_values: {
             review_status: sourceEvent.review_status,
-            reject_reason: "Duplicate article older than two days.",
+            reject_reason: "Duplicate outside the review freshness window.",
           },
         });
         await client.query("COMMIT");

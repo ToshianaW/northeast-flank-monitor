@@ -15,7 +15,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { PoolClient } from "pg";
 import { getPool } from "@/lib/db";
 import { insertEvent, type EventWritePayload } from "@/lib/events";
-import { oldestReviewEventDate, REVIEW_MAX_AGE_DAYS } from "@/lib/review-freshness";
+import { oldestReviewEventDate, REVIEW_ARTICLE_CUTOFF } from "@/lib/review-freshness";
 import type { Reliability, SourceType } from "@/lib/source-labels";
 import { setOutput } from "../lib/ci.mjs";
 import {
@@ -116,7 +116,7 @@ const pool = getPool();
 const anthropic = new Anthropic();
 const oldestEventDate = oldestReviewEventDate();
 
-// Eligible: NEW, has text, not no_ai_processing, and not already cited by an event.
+// Process the newest eligible documents first so a backlog cannot take the entire batch.
 const { rows: eligible } = await pool.query<Row>(
   `SELECT r.id, r.url, r.title, r.raw_text, r.published_at, r.fetched_at, r.language, r.metadata,
           r.source_id, s.name AS source_name, s.source_type, s.source_country, s.source_language,
@@ -124,18 +124,18 @@ const { rows: eligible } = await pool.query<Row>(
    FROM raw_documents r
    LEFT JOIN sources s ON s.id = r.source_id
    WHERE r.status = 'NEW'
-     AND COALESCE(r.published_at, r.fetched_at) >= now() - interval '${REVIEW_MAX_AGE_DAYS * 24} hours'
+     AND COALESCE(r.published_at, r.fetched_at) >= ${REVIEW_ARTICLE_CUTOFF}
      AND r.text_kind <> 'METADATA_ONLY'
      AND (r.metadata->>'no_ai_processing') IS DISTINCT FROM 'true'
      AND NOT EXISTS (SELECT 1 FROM event_sources es WHERE es.article_url = r.url)
-   ORDER BY COALESCE(r.published_at, r.fetched_at) ASC, r.id`,
+   ORDER BY COALESCE(r.published_at, r.fetched_at) DESC, r.id DESC`,
 );
 
 let selected: Row[];
 if (dryRun) {
   selected = [];
   for (const [name, count] of Object.entries(DRY_RUN_SAMPLE)) {
-    const fromSource = eligible.filter((r) => r.source_name === name).reverse(); // newest first
+    const fromSource = eligible.filter((r) => r.source_name === name);
     // Include the source's longest row so long-text handling is exercised.
     const longest = [...fromSource].sort((a, b) => (b.raw_text?.length ?? 0) - (a.raw_text?.length ?? 0))[0];
     const picks = longest ? [longest, ...fromSource.filter((r) => r !== longest)] : [];
