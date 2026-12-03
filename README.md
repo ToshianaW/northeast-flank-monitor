@@ -41,7 +41,7 @@ Each migration runs in a single transaction, so a failure leaves the database un
 
 ## Collector
 
-Fetches the last 48 hours from configured feeds, five news listings (gov.pl pages of the Polish MoD, RCB and Interior Ministry, the Latvian armed forces news list and Sargs.lv), and the GDELT DOC API into the private `raw_documents` table (migration 0003). For sources whose robots.txt and terms allow it (decisions 16, 17, 19 and 25), the article page of each item that passed the keyword and region filters is read for full text, at most 30 pages a run. Nothing in `raw_documents` is shown on the site.
+Stores articles with publication timestamps within the last 24 hours from configured feeds and listings in the private `raw_documents` table (migration 0003). Date-only listings use local midnight. GDELT leads use first-seen time for the same 24-hour window and remain metadata-only. Undated items are excluded. For sources whose robots.txt and terms allow it (decisions 16, 17, 19 and 25), the article page of each item that passed the keyword and region filters is read for full text, at most 30 pages a run. Nothing in `raw_documents` is shown on the site.
 
 ```bash
 npm run collect

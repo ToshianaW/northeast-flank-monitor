@@ -124,11 +124,11 @@ const { rows: eligible } = await pool.query<Row>(
    FROM raw_documents r
    LEFT JOIN sources s ON s.id = r.source_id
    WHERE r.status = 'NEW'
-     AND COALESCE(r.published_at, r.fetched_at) >= ${REVIEW_ARTICLE_CUTOFF}
+     AND r.published_at >= ${REVIEW_ARTICLE_CUTOFF}
      AND r.text_kind <> 'METADATA_ONLY'
      AND (r.metadata->>'no_ai_processing') IS DISTINCT FROM 'true'
      AND NOT EXISTS (SELECT 1 FROM event_sources es WHERE es.article_url = r.url)
-   ORDER BY COALESCE(r.published_at, r.fetched_at) DESC, r.id DESC`,
+   ORDER BY r.published_at DESC, r.id DESC`,
 );
 
 let selected: Row[];

@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import pg from "pg";
+import { REVIEW_MAX_AGE_HOURS } from "@/lib/review-freshness";
 import { setOutput } from "../lib/ci.mjs";
 import {
   addFullTextCounts,
@@ -34,7 +35,6 @@ import { contentHash, domainOf, storeDocument, urlExists, type CollectedDoc, typ
 
 type CollectorConfig = {
   user_agent: string;
-  lookback_hours: number;
   request_timeout_ms: number;
   per_host_interval_ms: number;
   /** Master switch for article-page fetching; feeds and listings also opt in with full_text. */
@@ -110,7 +110,7 @@ for (const feed of config.feeds) {
 }
 
 const http = new HttpClient(config.user_agent, config.request_timeout_ms, config.per_host_interval_ms);
-const since = new Date(Date.now() - config.lookback_hours * 3600_000);
+const since = new Date(Date.now() - REVIEW_MAX_AGE_HOURS * 3600_000);
 
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
@@ -206,7 +206,11 @@ async function run(
       error instanceof RobotsDisallowedError ? `blocked: ${error.message}` : errorMessage(error);
     return summary;
   }
+  const fetched = docs.length;
+  docs = docs.filter((doc) => doc.publishedAt !== null && doc.publishedAt >= since);
   summary.fetched = docs.length;
+  const outsideWindow = fetched - summary.fetched;
+  if (outsideWindow) summary.note = `${outsideWindow} outside the window or undated`;
   summary.paid = docs.filter((d) => d.metadata.pay_status === "Paid").length;
   if (fullText) {
     summary.fullText = await applyFullText(http, docs, fullText, fullTextLimits, pageBudget, (url) => urlExists(client, url));
@@ -270,7 +274,7 @@ for (const listing of config.listings) {
 for (const query of config.gdelt.queries) {
   summaries.push(
     await run(query.key, "GDELT", () =>
-      collectGdelt(http, config.gdelt, query, config.lookback_hours, registryByDomain),
+      collectGdelt(http, config.gdelt, query, REVIEW_MAX_AGE_HOURS, registryByDomain),
     ),
   );
 }
@@ -288,11 +292,12 @@ try {
     `SELECT id, url, collector_key, title, fetched_at, raw_text, status::text AS status, metadata
      FROM raw_documents
      WHERE fetched_at > now() - make_interval(hours => $1)
-       AND metadata->>'full_text_error' = ANY($2::text[])
+       AND published_at >= $2
+       AND metadata->>'full_text_error' = ANY($3::text[])
        AND NOT (metadata ? 'full_text_retried')
        AND status <> 'SKIPPED'
      ORDER BY fetched_at, id`,
-    [RETRY_WINDOW_HOURS, [...RETRYABLE_REASONS]],
+    [RETRY_WINDOW_HOURS, since, [...RETRYABLE_REASONS]],
   );
   const retry = await retryFullText(http, retryRows, (key) => scopeByKey.get(key), fullTextLimits, pageBudget, new Date());
   retryCounts = retry.counts;
@@ -316,7 +321,7 @@ try {
 await client.end();
 
 // Summary: counts only, never row text.
-console.log(`\nCollector run · window: last ${config.lookback_hours}h · ${new Date().toISOString()}\n`);
+console.log(`\nCollector run · window: last ${REVIEW_MAX_AGE_HOURS}h · ${new Date().toISOString()}\n`);
 const pad = (s: string | number, n: number) => String(s).padEnd(n);
 console.log(
   `${pad("SOURCE", 26)}${pad("VIA", 9)}${pad("FETCHED", 9)}${pad("NEW", 6)}${pad("SKIPPED", 9)}${pad("FAILED", 8)}DETAIL`,

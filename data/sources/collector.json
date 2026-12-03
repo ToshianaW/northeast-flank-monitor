@@ -1,7 +1,6 @@
 {
   "_comment": "Collector configuration (roadmap step 2.1). Feed and listing 'source' values must match a registry source name exactly. Verified 2026-10-02. Sites that block automated access (kam.lt, kariuomene.lt, reuters.com) and sources with no feed (NATO) are intentionally absent. RFE/RL is in the registry for citation only: its robots.txt disallows /api/*, where all its feeds live.",
   "user_agent": "NortheastFlankMonitor-collector/0.1",
-  "lookback_hours": 48,
   "request_timeout_ms": 20000,
   "per_host_interval_ms": 3000,
   "_fetch_full_text": "Master switch for article-page fetching (workers/collector/article.mts). A feed or listing must also opt in with full_text: true, which is set only for sources whose robots.txt and terms allow it (docs/decisions.md, decision 16) or by the owner's decision (decision 17). full_text_free_only limits a feed to items it marks pay_status Free. Only items that passed the keyword and region filters are fetched, through HttpClient (robots.txt, rate limits), at most full_text_max_pages per run; text is cut at full_text_max_chars, and text shorter than full_text_min_chars is not used.",
