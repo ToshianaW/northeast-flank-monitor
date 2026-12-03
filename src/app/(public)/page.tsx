@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { readFile } from "node:fs/promises";
 import { connection } from "next/server";
 import { BadgeCheck, CalendarRange, MapPin, Truck, type LucideIcon } from "lucide-react";
 import { formatDigestDate } from "@/components/digest-view";
@@ -6,13 +7,16 @@ import { EventLogEntry } from "@/components/event-log-entry";
 import { ExerciseLogEntry } from "@/components/exercise-log-entry";
 import { MapThumbnail } from "@/components/map/map-thumbnail";
 import { PageShell } from "@/components/page-shell";
+import { RegionalAssessmentPanel } from "@/components/regional-assessment-panel";
 import { stripDigestRefs } from "@/lib/digest-refs";
-import { getLatestPublishedDigest } from "@/lib/digests";
+import { getLatestPublishedDigest, listPublishedEventHeadlines } from "@/lib/digests";
 import type { ToneClass } from "@/lib/event-tones";
 import {
   getSnapshotCounts,
   listPublishedEvents,
 } from "@/lib/public-events";
+import type { ConflictAssessment } from "@/lib/regional-assessment";
+import { getLatestRegionalAssessment } from "@/lib/regional-assessment-data";
 import {
   DEFAULT_MAP_LAYER,
   DASHBOARD_MAP_WINDOW,
@@ -20,8 +24,6 @@ import {
   loadTheaterGeo,
 } from "@/lib/map-data";
 import { listUnderWayExercises } from "@/lib/public-exercises";
-import { ActivityIndexPanel } from "@/components/activity-index-panel";
-import { getActivityIndex } from "@/lib/activity-index-data";
 
 const FEED_SIZE = 3;
 
@@ -47,20 +49,23 @@ function Panel({
 
 export default async function HomePage() {
   await connection();
-  const [counts, latest, digest, activeExercises, mapData, mapGeo, activityIndex] = await Promise.all([
+  const [counts, latest, digest, activeExercises, mapData, mapGeo, assessment] = await Promise.all([
     getSnapshotCounts(),
     listPublishedEvents(FEED_SIZE),
     getLatestPublishedDigest(),
     listUnderWayExercises(),
     loadMapData({ days: DASHBOARD_MAP_WINDOW, layer: DEFAULT_MAP_LAYER }),
     loadTheaterGeo(),
-    getActivityIndex(),
+    process.env.NODE_ENV === "development"
+      ? readFile(".next/regional-assessment.json", "utf8").then((text) => JSON.parse(text) as ConflictAssessment).catch(() => null)
+      : getLatestRegionalAssessment(),
   ]);
   // First paragraph of the Executive Summary as the homepage excerpt.
   const firstParagraph = digest?.sections.executive_summary
     .split(/\n\s*\n/)
     .find((p) => p.trim() !== "");
   const digestExcerpt = firstParagraph ? stripDigestRefs(firstParagraph) : undefined;
+  const assessmentHeadlines = await listPublishedEventHeadlines(assessment?.eventIds ?? []);
 
   const stats: Array<{ label: string; value: number; icon: LucideIcon; tone: ToneClass }> = [
     { label: "Verified events", value: counts.verifiedEvents, icon: BadgeCheck, tone: "tone-operational" },
@@ -134,8 +139,8 @@ export default async function HomePage() {
           </p>
         </section>
 
-        <Panel title="Regional activity">
-          <ActivityIndexPanel result={activityIndex} />
+        <Panel title="Risk assessment">
+          <RegionalAssessmentPanel assessment={assessment} headlines={assessmentHeadlines} />
         </Panel>
 
         <Panel title="Regional map">

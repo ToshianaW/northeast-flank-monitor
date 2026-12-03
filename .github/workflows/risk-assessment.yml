@@ -1,0 +1,30 @@
+name: Daily risk assessment
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: daily-risk-assessment
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  assessment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - name: Save regional risk assessment
+        env:
+          DATABASE_URL_POOLED: ${{ secrets.DATABASE_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node --import tsx --conditions=react-server workers/assessment/generate.mts --publish

@@ -15,6 +15,7 @@
     "dedup": "tsx --conditions=react-server workers/deduplication/dedup.mts",
     "spend:report": "tsx --conditions=react-server workers/spend/report.mts",
     "digest": "tsx --conditions=react-server workers/digest/generate.mts",
+    "assessment:preview": "node --env-file=.env.local --import tsx --conditions=react-server workers/assessment/generate.mts",
     "references:backfill": "tsx --conditions=react-server scripts/backfill-references.mts",
     "index:snapshot": "tsx --conditions=react-server workers/index/snapshot.mts",
     "historical:suggest": "tsx --conditions=react-server workers/historical/suggest.mts",
