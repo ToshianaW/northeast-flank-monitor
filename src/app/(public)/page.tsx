@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { readFile } from "node:fs/promises";
 import { connection } from "next/server";
 import { BadgeCheck, CalendarRange, MapPin, Truck, type LucideIcon } from "lucide-react";
 import { formatDigestDate } from "@/components/digest-view";
@@ -15,8 +14,7 @@ import {
   getSnapshotCounts,
   listPublishedEvents,
 } from "@/lib/public-events";
-import type { ConflictAssessment } from "@/lib/regional-assessment";
-import { getLatestRegionalAssessment } from "@/lib/regional-assessment-data";
+import { getLocalAssessmentHistory, getRegionalAssessmentHistory } from "@/lib/regional-assessment-data";
 import {
   DEFAULT_MAP_LAYER,
   DASHBOARD_MAP_WINDOW,
@@ -49,17 +47,16 @@ function Panel({
 
 export default async function HomePage() {
   await connection();
-  const [counts, latest, digest, activeExercises, mapData, mapGeo, assessment] = await Promise.all([
+  const [counts, latest, digest, activeExercises, mapData, mapGeo, assessmentHistory] = await Promise.all([
     getSnapshotCounts(),
     listPublishedEvents(FEED_SIZE),
     getLatestPublishedDigest(),
     listUnderWayExercises(),
     loadMapData({ days: DASHBOARD_MAP_WINDOW, layer: DEFAULT_MAP_LAYER }),
     loadTheaterGeo(),
-    process.env.NODE_ENV === "development"
-      ? readFile(".next/regional-assessment.json", "utf8").then((text) => JSON.parse(text) as ConflictAssessment).catch(() => null)
-      : getLatestRegionalAssessment(),
+    process.env.NODE_ENV === "development" ? getLocalAssessmentHistory() : getRegionalAssessmentHistory(),
   ]);
+  const assessment = assessmentHistory[0] ?? null;
   // First paragraph of the Executive Summary as the homepage excerpt.
   const firstParagraph = digest?.sections.executive_summary
     .split(/\n\s*\n/)
@@ -140,7 +137,7 @@ export default async function HomePage() {
         </section>
 
         <Panel title="Risk assessment">
-          <RegionalAssessmentPanel assessment={assessment} headlines={assessmentHeadlines} />
+          <RegionalAssessmentPanel assessment={assessment} history={assessmentHistory} headlines={assessmentHeadlines} />
         </Panel>
 
         <Panel title="Regional map">
