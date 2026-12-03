@@ -91,7 +91,7 @@ export function RegionalAssessmentPanel({
       <AssessmentTrend history={history} />
       {assessment && (
         <>
-          <p className="text-sm leading-relaxed text-foreground">{assessment.explanation}</p>
+          <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">{assessment.explanation}</p>
           <p className="text-sm leading-relaxed text-text-secondary">{assessment.uncertainty}</p>
           {headlines.size > 0 && (
             <details className="border-t border-border pt-3">
