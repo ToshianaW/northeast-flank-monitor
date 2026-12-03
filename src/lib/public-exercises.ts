@@ -63,12 +63,12 @@ export async function listPublishedExercises(): Promise<PublicExercise[]> {
 }
 
 /** Dashboard panel: ACTIVE, EXTENDED or CONCLUDING. */
-export async function listUnderWayExercises(): Promise<PublicExercise[]> {
+export async function listUnderWayExercises(limit: number | null = null): Promise<PublicExercise[]> {
   const { rows } = await getPool().query<PublicExercise>(
     `SELECT ${COLUMNS} FROM exercises
      WHERE review_status = 'PUBLISHED' AND exercise_status = ANY ($1::exercise_status[])
-     ${ORDER}`,
-    [UNDER_WAY_STATUSES],
+     ${ORDER} LIMIT $2`,
+    [UNDER_WAY_STATUSES, limit],
   );
   return rows;
 }

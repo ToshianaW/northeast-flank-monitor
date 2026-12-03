@@ -51,7 +51,7 @@ export default async function HomePage() {
     getSnapshotCounts(),
     listPublishedEvents(FEED_SIZE),
     getLatestPublishedDigest(),
-    listUnderWayExercises(),
+    listUnderWayExercises(FEED_SIZE),
     loadMapData({ days: DASHBOARD_MAP_WINDOW, layer: DEFAULT_MAP_LAYER }),
     loadTheaterGeo(),
     process.env.NODE_ENV === "development" ? getLocalAssessmentHistory() : getRegionalAssessmentHistory(),
@@ -71,23 +71,75 @@ export default async function HomePage() {
     { label: "Border incidents", value: counts.borderIncidents, icon: MapPin, tone: "tone-foam" },
   ];
 
-  const feed = (
-    <Panel title="Latest verified events">
-      {latest.length === 0 ? (
-        <p className="text-base text-text-secondary">No published events yet.</p>
-      ) : (
-        <div className="-mx-2 divide-y divide-border">
-          {latest.map((event) => (
-            <div key={event.event_id} className="py-2 first:pt-0 last:pb-0">
-              <EventLogEntry event={event} variant="row" />
-            </div>
-          ))}
-        </div>
-      )}
-      <Link href="/latest" className="btn-pill mt-5">
-        View all →
-      </Link>
-    </Panel>
+  const sidebar = (
+    <div className="grid gap-6">
+      <Panel title="Latest verified events">
+        {latest.length === 0 ? (
+          <p className="text-base text-text-secondary">No published events yet.</p>
+        ) : (
+          <div className="-mx-2 divide-y divide-border">
+            {latest.map((event) => (
+              <div key={event.event_id} className="py-2 first:pt-0 last:pb-0">
+                <EventLogEntry event={event} variant="row" />
+              </div>
+            ))}
+          </div>
+        )}
+        <Link href="/latest" className="btn-pill mt-5">
+          View all →
+        </Link>
+      </Panel>
+
+      <Panel title="Daily digest">
+        {digest ? (
+          <>
+            <p className="font-mono text-xs text-text-secondary">
+              {formatDigestDate(digest.digest_date)}
+            </p>
+            <h3 className="mt-1 text-lg font-medium">
+              <Link
+                href={`/digest/${digest.digest_date}`}
+                className="transition-colors hover:text-link hover:underline"
+              >
+                {digest.title}
+              </Link>
+            </h3>
+            {digestExcerpt ? (
+              <p className="mt-3 max-w-[65ch] text-base leading-7 whitespace-pre-line text-text-secondary">
+                {digestExcerpt}
+              </p>
+            ) : null}
+            <Link
+              href={`/digest/${digest.digest_date}`}
+              className="btn-pill mt-5"
+            >
+              Read full digest →
+            </Link>
+          </>
+        ) : (
+          <p className="text-base text-text-secondary">No digest published yet.</p>
+        )}
+      </Panel>
+
+      <Panel title="Active exercises">
+        {activeExercises.length === 0 ? (
+          <p className="text-base text-text-secondary">
+            No exercises are recorded yet.
+          </p>
+        ) : (
+          <div className="-mx-2 divide-y divide-border">
+            {activeExercises.map((exercise) => (
+              <div key={exercise.id} className="py-2 first:pt-0 last:pb-0">
+                <ExerciseLogEntry exercise={exercise} variant="row" />
+              </div>
+            ))}
+          </div>
+        )}
+        <Link href="/exercises" className="btn-pill mt-5">
+          All exercises →
+        </Link>
+      </Panel>
+    </div>
   );
 
   return (
@@ -100,8 +152,8 @@ export default async function HomePage() {
           the Baltic states.
         </p>
       }
-      aside={feed}
-      asideLabel="Latest verified events"
+      aside={sidebar}
+      asideLabel="Dashboard updates"
     >
       <div className="grid gap-6">
         <section aria-labelledby="snapshot-heading">
@@ -142,56 +194,6 @@ export default async function HomePage() {
 
         <Panel title="Regional map">
           <MapThumbnail data={mapData} geo={mapGeo} />
-        </Panel>
-
-        <Panel title="Daily digest">
-          {digest ? (
-            <>
-              <p className="font-mono text-xs text-text-secondary">
-                {formatDigestDate(digest.digest_date)}
-              </p>
-              <h3 className="mt-1 text-lg font-medium">
-                <Link
-                  href={`/digest/${digest.digest_date}`}
-                  className="transition-colors hover:text-link hover:underline"
-                >
-                  {digest.title}
-                </Link>
-              </h3>
-              {digestExcerpt ? (
-                <p className="mt-3 max-w-[65ch] text-base leading-7 whitespace-pre-line text-text-secondary">
-                  {digestExcerpt}
-                </p>
-              ) : null}
-              <Link
-                href={`/digest/${digest.digest_date}`}
-                className="btn-pill mt-5"
-              >
-                Read full digest →
-              </Link>
-            </>
-          ) : (
-            <p className="text-base text-text-secondary">No digest published yet.</p>
-          )}
-        </Panel>
-
-        <Panel title="Active exercises">
-          {activeExercises.length === 0 ? (
-            <p className="text-base text-text-secondary">
-              No exercises are recorded yet.
-            </p>
-          ) : (
-            <div className="-mx-2 divide-y divide-border">
-              {activeExercises.map((exercise) => (
-                <div key={exercise.id} className="py-2 first:pt-0 last:pb-0">
-                  <ExerciseLogEntry exercise={exercise} variant="row" />
-                </div>
-              ))}
-            </div>
-          )}
-          <Link href="/exercises" className="btn-pill mt-5">
-            All exercises →
-          </Link>
         </Panel>
       </div>
     </PageShell>
