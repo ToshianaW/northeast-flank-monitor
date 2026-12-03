@@ -84,11 +84,11 @@ export function completedWeeks(today: string): number {
 export type Windows = { baselineStart: string; baselineEnd: string; windowStart: string; windowEnd: string };
 
 /** The last 12 complete weeks before `today`: 8 baseline weeks then 4 window weeks (inclusive dates). */
-export function indexWindows(today: string): Windows {
+export function indexWindows(today: string, baselineWeeks = BASELINE_WEEKS): Windows {
   const weeks = completedWeeks(today);
   const windowEndExclusive = addDays(INDEX_START, weeks * 7);
   const windowStart = addDays(windowEndExclusive, -WINDOW_WEEKS * 7);
-  const baselineStart = addDays(windowStart, -BASELINE_WEEKS * 7);
+  const baselineStart = addDays(windowStart, -baselineWeeks * 7);
   return {
     baselineStart,
     baselineEnd: addDays(windowStart, -1),
@@ -104,8 +104,8 @@ export type Band = "MORE" | "WITHIN" | "FEWER";
  * expected AND at least 4 more than expected; "fewer than usual" when it has at most half of
  * expected AND at least 4 fewer; otherwise "within the usual range".
  */
-export function bandFor(windowEvents: number, baselineEvents: number): { band: Band; expected: number } {
-  const expected = (baselineEvents * WINDOW_WEEKS) / BASELINE_WEEKS;
+export function bandFor(windowEvents: number, baselineEvents: number, baselineWeeks = BASELINE_WEEKS): { band: Band; expected: number } {
+  const expected = (baselineEvents * WINDOW_WEEKS) / baselineWeeks;
   if (windowEvents >= RATIO * expected && windowEvents - expected >= MIN_DIFFERENCE) return { band: "MORE", expected };
   if (windowEvents * RATIO <= expected && expected - windowEvents >= MIN_DIFFERENCE) return { band: "FEWER", expected };
   return { band: "WITHIN", expected };
@@ -138,15 +138,16 @@ export type IndexResult =
  */
 export function computeIndex(
   events: readonly IndexEvent[],
-  options: { today: string; panelSourcesAdded: readonly string[] },
+  options: { today: string; panelSourcesAdded: readonly string[]; baselineWeeks?: number },
 ): IndexResult {
+  const baselineWeeks = options.baselineWeeks ?? BASELINE_WEEKS;
   const weeks = completedWeeks(options.today);
-  if (weeks < TOTAL_WEEKS) {
+  if (weeks < baselineWeeks + WINDOW_WEEKS) {
     return weeks < 0
       ? { status: "collecting", week: 0, startsOn: INDEX_START }
       : { status: "collecting", week: weeks + 1, startsOn: null };
   }
-  const windows = indexWindows(options.today);
+  const windows = indexWindows(options.today, baselineWeeks);
   const panelSources = options.panelSourcesAdded.filter((d) => d < windows.baselineStart).length;
   const counted = events.filter(
     (e) =>
@@ -164,7 +165,7 @@ export function computeIndex(
       const d = dimensionOf(e.event_type)!;
       dimensions[d] = (dimensions[d] ?? 0) + 1;
     }
-    return { scope: id, ...bandFor(win.length, base.length), windowEvents: win.length, baselineEvents: base.length, dimensions };
+    return { scope: id, ...bandFor(win.length, base.length, baselineWeeks), windowEvents: win.length, baselineEvents: base.length, dimensions };
   };
 
   const theater = scope(THEATER, counted);

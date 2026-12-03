@@ -1,4 +1,5 @@
 import "server-only";
+import { BAND_LABELS, type ScopeResult } from "@/lib/activity-index";
 import { findBannedPhrase } from "@/lib/banned-phrases";
 import { getPool } from "@/lib/db";
 import { hasMalformedMarker, hasMarker } from "@/lib/digest-refs";
@@ -38,6 +39,12 @@ export const DEFAULT_DIGEST_TITLE = "Northeast Flank Daily Digest";
  */
 export const HISTORICAL_CONTEXT_LINE =
   "No historical comparison is available yet. The historical dataset is still being built.";
+
+export function formatPreliminaryBaselineLine(result: ScopeResult): string {
+  return `Preliminary regional comparison: ${result.windowEvents} reported activity events over four complete weeks versus ${result.baselineEvents} in the prior four, ${BAND_LABELS[result.band]}. Publication coverage can affect these counts.`;
+}
+
+const PRELIMINARY_BASELINE_LINE = /^Preliminary regional comparison: \d+ reported activity events over four complete weeks versus \d+ in the prior four, (?:more than usual|within the usual range|fewer than usual)\. Publication coverage can affect these counts\.$/;
 
 /** Stored as sections._meta on AI-drafted digests; manual digests have none. */
 export type DigestMeta = {
@@ -196,7 +203,8 @@ export function checkAiDigestSections(sections: DigestSections): DigestFormError
   for (const { key } of DIGEST_SECTIONS) {
     const lines = sections[key].split("\n");
     const codeWritten = (line: string) =>
-      line === HISTORICAL_CONTEXT_LINE || (key === "historical_context" && isHistoricalContextLine(line));
+      line === HISTORICAL_CONTEXT_LINE || (key === "historical_context" &&
+        (isHistoricalContextLine(line) || PRELIMINARY_BASELINE_LINE.test(line)));
     const unreferenced = lines.findIndex(
       (line) => line.trim() !== "" && !codeWritten(line.trim()) && !hasMarker(line),
     );

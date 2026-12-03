@@ -15,9 +15,11 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import Anthropic from "@anthropic-ai/sdk";
+import { BAND_LABELS, BASELINE_WEEKS, TOTAL_WEEKS, WINDOW_WEEKS, completedWeeks, computeIndex } from "@/lib/activity-index";
+import { loadIndexInputs } from "@/lib/activity-index-data";
 import { getPool } from "@/lib/db";
 import { formatDigestLine } from "@/lib/digest-refs";
-import { DEFAULT_DIGEST_TITLE, DIGEST_SECTIONS, isValidDigestDate, type DigestMeta } from "@/lib/digests";
+import { DEFAULT_DIGEST_TITLE, DIGEST_SECTIONS, formatPreliminaryBaselineLine, isValidDigestDate, type DigestMeta } from "@/lib/digests";
 import type { SourceRelationship } from "@/lib/event-labels";
 import { listHistoricalForDigest } from "@/lib/public-historical";
 import { setOutput } from "../lib/ci.mjs";
@@ -183,6 +185,26 @@ async function run(): Promise<never> {
     headline: h.headline,
     summary: h.summary,
   }));
+  const preliminary = completedWeeks(date) < TOTAL_WEEKS;
+  const { events: indexEvents, panelSourcesAdded } = await loadIndexInputs();
+  const index = computeIndex(indexEvents, {
+    today: date,
+    panelSourcesAdded,
+    baselineWeeks: preliminary ? WINDOW_WEEKS : BASELINE_WEEKS,
+  });
+  const baseline = index.status === "computed"
+    ? {
+        status: index.status,
+        preliminary,
+        ...index.windows,
+        reportedEvents: index.theater.windowEvents,
+        expectedEvents: index.theater.expected,
+        band: BAND_LABELS[index.theater.band],
+      }
+    : { status: index.status };
+  const preliminaryBaselineLine = preliminary && index.status === "computed"
+    ? formatPreliminaryBaselineLine(index.theater)
+    : undefined;
 
   // 3–5. Model call and code checks, with one retry on a failed check. The spend cap is checked
   // against the worst case before each call and covers both.
@@ -204,9 +226,9 @@ async function run(): Promise<never> {
     };
   };
   const draft = await draftDigest({
-    userMessage: buildUserMessage(date, inputs, historicalInputs),
+    userMessage: buildUserMessage(date, inputs, historicalInputs, baseline),
     call,
-    check: (output) => checkDigestOutput(output, aliased, historicalInputs.map((h) => h.alias)),
+    check: (output) => checkDigestOutput(output, aliased, historicalInputs.map((h) => h.alias), preliminaryBaselineLine),
     maxUsd,
     worstCaseUsd: (messages) => digestWorstCaseUsd(SYSTEM_PROMPT, messages, price, MAX_TOKENS),
   });

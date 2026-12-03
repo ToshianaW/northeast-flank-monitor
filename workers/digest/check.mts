@@ -92,8 +92,8 @@ export type CheckResult =
   | {
       ok: true;
       /**
-       * In DIGEST_SECTIONS order; model sections without sentences are absent. Always includes
-       * historical_context (the fixed line when the model left it out), and the summary ends with
+       * In DIGEST_SECTIONS order; model sections without sentences are absent. The fixed historical
+       * note appears when there are no historical inputs or analysis, and the summary ends with
        * the unverified note when the day has restricted events.
        */
       sections: Array<{ key: DigestSectionKey; sentences: CheckedSentence[] }>;
@@ -110,13 +110,14 @@ function limitFor(key: DigestSectionKey): { sentences: number; words: number } |
 
 /**
  * `historicalAliases` are the H aliases the model was given; only historical_context may cite
- * them, and each of its sentences must also cite a current event. When the model leaves the
- * section out, code writes HISTORICAL_CONTEXT_LINE.
+ * them, and each of its sentences must also cite a current event. The fixed fallback applies only
+ * when the historical input is empty and the model leaves the section out.
  */
 export function checkDigestOutput(
   output: DigestOutput,
   events: readonly AliasedEvent[],
   historicalAliases: readonly string[] = [],
+  preliminaryBaselineLine?: string,
 ): CheckResult {
   const historical = new Set(historicalAliases);
   const byAlias = new Map(events.map((e) => [e.alias, e]));
@@ -216,7 +217,12 @@ export function checkDigestOutput(
       },
     ]);
   }
-  if (!checked.has(HISTORICAL_SECTION)) {
+  if (preliminaryBaselineLine) {
+    checked.set(HISTORICAL_SECTION, [
+      ...(checked.get(HISTORICAL_SECTION) ?? []),
+      { text: preliminaryBaselineLine, eventIds: [], aliases: [], byCode: true },
+    ]);
+  } else if (!checked.has(HISTORICAL_SECTION) && historical.size === 0) {
     checked.set(HISTORICAL_SECTION, [{ text: HISTORICAL_CONTEXT_LINE, eventIds: [], aliases: [], byCode: true }]);
   }
   const sections = SECTION_KEYS.filter((k) => checked.has(k)).map((key) => ({ key, sentences: checked.get(key)! }));
