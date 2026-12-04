@@ -135,7 +135,7 @@ test("Historical Context rules: H aliases only there, always with a current even
   assert.equal(code(withHistorical([{ text: `${"word ".repeat(91).trim()}.`, event_refs: ["E1"] }])), "SECTION_LENGTH");
 });
 
-test("topical sections are summaries: at most two sentences and 50 words", () => {
+test("topical sections are summaries: at most two sentences and 65 words", () => {
   const section = (sentences: string[]): DigestOutput => {
     const o = good();
     o.sections.push({ key: "nato_northeast_flank", sentences: sentences.map((text) => ({ text, event_refs: ["E1"] })) });
@@ -144,7 +144,7 @@ test("topical sections are summaries: at most two sentences and 50 words", () =>
   assert.ok(checkDigestOutput(section(["Poland received aircraft.", "Lithuania hosted a drill."]), events).ok);
   const three = checkDigestOutput(section(["One.", "Two.", "Three."]), events);
   assert.ok(!three.ok && three.code === "SECTION_LENGTH");
-  const long = checkDigestOutput(section([`${"word ".repeat(51).trim()}.`]), events);
+  const long = checkDigestOutput(section([`${"word ".repeat(66).trim()}.`]), events);
   assert.ok(!long.ok && long.code === "SECTION_LENGTH");
   const unverified = good();
   unverified.sections[0].sentences.push({ text: "B said Y.", event_refs: ["E3"] }, { text: "C said Z.", event_refs: ["E3"] });

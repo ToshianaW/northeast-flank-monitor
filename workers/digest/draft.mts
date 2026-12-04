@@ -3,7 +3,7 @@
  * passed in so tests can stub it. Both calls count against the same spend cap.
  */
 import type { CheckCode, CheckFailure, CheckResult } from "./check.mjs";
-import type { DigestOutput } from "./prompt.mjs";
+import { TOPICAL_LIMIT, type DigestOutput } from "./prompt.mjs";
 
 export type ModelTurn = { role: "user" | "assistant"; content: string };
 
@@ -56,7 +56,7 @@ const FIX_HINTS: Record<CheckCode, string> = {
     "executive_summary is missing. Write it whenever at least one event is not UNVERIFIED and not contradicted.",
   SUMMARY_LENGTH: "executive_summary is too long. Use one or two sentences and at most 45 words in total.",
   SECTION_LENGTH:
-    "A section is too long. Topical sections: one or two sentences, at most 50 words in total; contradictions_unverified: three sentences and 70 words; historical_context: four sentences and 90 words. Summarise; do not list events one by one.",
+    `A section is too long. Topical sections: up to two sentences and ${TOPICAL_LIMIT.words} words total; contradictions_unverified: three sentences and 70 words; historical_context: four sentences and 90 words. Shorten the indicated section substantially by grouping related facts and omitting secondary details.`,
   QUALIFIER:
     "A sentence quotes part of an event summary's quoted passages without the others. Put every quoted passage from that summary in the same sentence, or paraphrase the whole statement without quotation marks and keep the qualifier.",
 };

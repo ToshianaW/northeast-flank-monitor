@@ -3,7 +3,7 @@ import { DIGEST_SECTIONS, type DigestSectionKey } from "@/lib/digests";
 import type { ConfidenceLevel, EventType, SourceRelationship } from "@/lib/event-labels";
 
 /** Bump whenever SYSTEM_PROMPT or OUTPUT_SCHEMA changes; stored in each digest's _meta. */
-export const PROMPT_VERSION = "digest-v7";
+export const PROMPT_VERSION = "digest-v7.1";
 
 export const SECTION_KEYS = DIGEST_SECTIONS.map((s) => s.key) as DigestSectionKey[];
 export const LAST_SECTION: DigestSectionKey = "contradictions_unverified";
@@ -21,7 +21,7 @@ export const SECTION_LIMITS: Partial<Record<DigestSectionKey, { sentences: numbe
   historical_context: { sentences: 4, words: 90 },
   contradictions_unverified: { sentences: 3, words: 70 },
 };
-export const TOPICAL_LIMIT = { sentences: 2, words: 50 };
+export const TOPICAL_LIMIT = { sentences: 2, words: 65 };
 
 /**
  * At most this many historical events go to the model (summaries cut to 300 characters, about
@@ -110,7 +110,7 @@ Write the digest as sections. Sections you may write, in this order: executive_s
 
 Each section is a list of sentences. Every sentence must list in event_refs the aliases of the events it rests on, at least one. Use only aliases from the input. Keep aliases out of the prose. The site renders citations from event_refs.
 
-Length. Each topical section (belarus, kaliningrad, nato_northeast_flank, air_activity, border_hybrid_activity, post_exercise_assessment) is one or two sentences, at most 50 words in total. Summarise what happened there today: group related events into one sentence and give the gist, not each event's details. A sentence may cite several events. contradictions_unverified: at most three sentences and 70 words.
+Length. Use one or two sentences per topical section. Aim for 50 words or fewer and stay within ${TOPICAL_LIMIT.words} words total. Group related events and cite them together. contradictions_unverified: at most three sentences and 70 words.
 
 Placement. Each event belongs to one section other than executive_summary and historical_context. Do not repeat its facts in another topical section. Choose the section by what the event is:
 - Detentions at sea, border incidents, and hybrid incidents: border_hybrid_activity.
