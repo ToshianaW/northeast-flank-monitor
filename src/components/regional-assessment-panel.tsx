@@ -48,10 +48,12 @@ export function RegionalAssessmentPanel({
   assessment,
   history,
   headlines,
+  incompleteDate,
 }: {
   assessment: ConflictAssessment | null;
   history: readonly ConflictAssessment[];
   headlines: ReadonlyMap<string, string>;
+  incompleteDate?: string;
 }) {
   const level = assessment?.level;
   const score = assessment?.score;
@@ -60,6 +62,9 @@ export function RegionalAssessmentPanel({
   const needleAngle = score == null ? (level ? NEEDLE_ANGLES[level] : null) : -90 + score * 18;
   return (
     <div className="grid gap-4">
+      {incompleteDate && <p className="text-sm text-text-secondary">
+        Assessment for <time dateTime={incompleteDate}>{incompleteDate}</time> is unavailable.{assessment && " Showing the last completed reading."}
+      </p>}
       <div className="rounded-lg border border-border bg-surface-dark p-4">
         <div className="mx-auto max-w-64">
           <div role="img" aria-label={`Conflict risk gauge: ${score == null ? level ?? "no reading" : `${score.toFixed(1)} out of 10`}`} className="relative aspect-[2/1]">

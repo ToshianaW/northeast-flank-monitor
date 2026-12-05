@@ -56,7 +56,8 @@ export default async function HomePage() {
     loadTheaterGeo(),
     process.env.NODE_ENV === "development" ? getLocalAssessmentHistory() : getRegionalAssessmentHistory(),
   ]);
-  const assessment = assessmentHistory[0] ?? null;
+  const assessment = assessmentHistory.find((reading) => !reading.generationIncomplete) ?? null;
+  const incompleteDate = assessmentHistory[0]?.generationIncomplete ? assessmentHistory[0].date : undefined;
   // First paragraph of the Executive Summary as the homepage excerpt.
   const firstParagraph = digest?.sections.executive_summary
     .split(/\n\s*\n/)
@@ -189,7 +190,7 @@ export default async function HomePage() {
         </section>
 
         <Panel title="Risk assessment">
-          <RegionalAssessmentPanel assessment={assessment} history={assessmentHistory} headlines={assessmentHeadlines} />
+          <RegionalAssessmentPanel assessment={assessment} history={assessmentHistory} headlines={assessmentHeadlines} incompleteDate={incompleteDate} />
         </Panel>
 
         <Panel title="Regional map">
