@@ -14,7 +14,8 @@ const today = new Date().toISOString().slice(0, 10);
 const date = values.date ?? (values.publish ? priorDay(today) : today);
 if (!isValidDigestDate(date) || date > today) throw new Error("Use a valid assessment date in YYYY-MM-DD format.");
 const previousDate = priorDay(date);
-const maxTokens = 800;
+// Allow room for both days' comparison and citations on a busy news day.
+const maxTokens = 2400;
 const decisiveTypes = new Set<EventType>([
   "AIRSPACE_VIOLATION", "BORDER_INCIDENT", "MISSILE_ACTIVITY", "MOBILIZATION", "TROOP_MOVEMENT",
   "RUSSIAN_DEPLOYMENT", "BELARUSIAN_DEPLOYMENT", "NATO_REINFORCEMENT", "AIR_DEFENSE", "NAVAL_ACTIVITY",
@@ -75,8 +76,11 @@ Write conversationally and start with what is different today. In explanation, u
       messages: [{ role: "user", content: `Give an editorial index score from 0.0 to 10.0 to one decimal place. Anchors: 0–3.3 routine or restrained activity; 3.4–6.6 concrete security friction or changes in posture; 6.7–10 credible evidence of direct armed confrontation or sustained preparations. Use null when evidence cannot support a score. This scale is not a probability. Yesterday's saved score is ${previousScore ?? "unavailable"}. If available, keep it unchanged for No clear change; otherwise make the numeric direction match the supported change. Use small increments for modest shifts. Explain the score and direction.\n${messages}` }],
       output_config: { format: { type: "json_schema", schema: schema(directions) } },
     });
+    const cost = (response.usage.input_tokens + 5 * response.usage.output_tokens) / 1_000_000;
+    console.log(`Assessment API cost $${cost.toFixed(4)} · stop ${response.stop_reason ?? "unknown"} · ${response.usage.output_tokens}/${maxTokens} output tokens`);
+    if (response.stop_reason === "max_tokens") throw new Error("Assessment exceeded its output token limit");
     const text = response.content.find((block) => block.type === "text")?.text;
-    if (!text || response.stop_reason === "max_tokens") throw new Error("Incomplete assessment");
+    if (!text) throw new Error("Assessment response contained no structured text");
     const result = JSON.parse(text) as Omit<ConflictAssessment, "date" | "level">;
     const allowedIds = new Set(events.map(({ id }) => id));
     if (!CONFLICT_DIRECTIONS.includes(result.direction) || (result.score !== null && (typeof result.score !== "number" || result.score < 0 || result.score > 10)) || !result.explanation.trim() || !result.uncertainty.trim() ||
@@ -90,8 +94,6 @@ Write conversationally and start with what is different today. In explanation, u
       throw new Error("Score disagrees with the direction of change");
     }
     assessment = { ...result, date, score, level: score === null ? null : conflictLevel(score), eventIds: [...new Set(result.eventIds)] };
-    const cost = (response.usage.input_tokens + 5 * response.usage.output_tokens) / 1_000_000;
-    console.log(`Assessment API cost $${cost.toFixed(4)}`);
   }
   if (values.publish) {
     await pool.query(
