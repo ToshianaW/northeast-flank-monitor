@@ -62,8 +62,8 @@ jobs:
           DATABASE_URL_POOLED: ${{ secrets.DATABASE_URL }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          # $0.12 per run, and at most $0.60 in any rolling 24 hours (workers/extractor/budget.mts).
-          args=(--limit 80 --max-usd 0.12 --ci)
+          # $0.30 per run, and at most $0.60 in any rolling 24 hours (workers/extractor/budget.mts).
+          args=(--limit 80 --max-usd 0.30 --ci)
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           npm run extract -- "${args[@]}"
 

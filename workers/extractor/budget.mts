@@ -8,7 +8,7 @@
  * the loop moves on to later rows instead of stopping.
  */
 
-export const PER_RUN_CAP_USD = 0.12;
+export const PER_RUN_CAP_USD = 0.30;
 export const DAILY_BUDGET_USD = 0.6;
 
 /** Below this nothing useful fits (and extraction_runs stores the cap to 4 decimals, > 0). */
