@@ -8,8 +8,9 @@ export async function completeAssessmentText(
     const response = await request(shorten);
     if (response.stopReason === "max_tokens" || !response.text?.trim()) continue;
     try {
-      const { explanation, uncertainty } = JSON.parse(response.text);
+      const { explanation, uncertainty, eventIds } = JSON.parse(response.text);
       if (typeof explanation !== "string" || typeof uncertainty !== "string") continue;
+      if (!Array.isArray(eventIds) || !eventIds.length || /\bevent\s+#?\d+\b/i.test(explanation + " " + uncertainty)) continue;
       const words = `${explanation} ${uncertainty}`.match(/\S+/g)?.length ?? 0;
       if (words <= MAX_ASSESSMENT_WORDS) return response.text;
     } catch {

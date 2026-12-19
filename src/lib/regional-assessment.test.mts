@@ -53,3 +53,43 @@ test("verified changes in readiness and exercises qualify in both directions", a
   assert.ok(!canSupportChange({ ...event, type: "POLITICAL_SIGNALING" }, base.date));
   assert.ok(!canSupportChange(event, "2026-12-13"));
 });
+
+test("moderate movement requires new activity and a separate publisher and article within seven prior days", async () => {
+  const { movementLimit, comparisonDays } = await import("../../workers/assessment/scoring.mjs");
+  const date = "2026-01-03";
+  const current = { date, id: "1", type: "READINESS_CHECK", confidence: "MODERATE", contradicted: false,
+    sources: [{ publisher: 1, article: 1 }] } as const;
+  const event = { ...current, sources: [...current.sources] };
+  const earlier = { ...event, id: "2", date: "2025-12-27", sources: [{ publisher: 2, article: 2 }] };
+  assert.equal(comparisonDays(date).length, 8);
+  assert.equal(movementLimit([event, earlier], date), 0.4);
+  assert.equal(movementLimit([event, { ...earlier, date }], date), 0.4);
+  assert.equal(movementLimit([earlier], date), 0);
+  for (const invalid of [
+    { date: "2025-12-26" }, { contradicted: true }, { confidence: "UNVERIFIED" },
+    { type: "OFFICIAL_WARNING" as const }, { sources: [{ publisher: 1, article: 2 }] },
+    { sources: [{ publisher: 2, article: 1 }] },
+  ]) assert.equal(movementLimit([event, { ...earlier, ...invalid }], date), 0);
+  assert.equal(movementLimit([{ ...event, confidence: "HIGH" }], date), 1.5);
+});
+
+test("movement limits are symmetric and insufficient evidence cannot move a score", async () => {
+  const { validateMovement } = await import("../../workers/assessment/scoring.mjs");
+  for (const sign of [-1, 1]) {
+    validateMovement(5.5, 5.5 + sign * 0.4, 0.4);
+    validateMovement(5.5, 5.5 + sign * 1.5, 1.5);
+    assert.throws(() => validateMovement(5.5, 5.5 + sign * 0.1, 0));
+    assert.throws(() => validateMovement(5.5, 5.5 + sign * 0.5, 0.4));
+    assert.throws(() => validateMovement(5.5, 5.5 + sign * 1.6, 1.5));
+  }
+});
+
+test("uncited comparisons retry before publication", async () => {
+  const { completeAssessmentText } = await import("../../workers/assessment/response.mjs");
+  const response = (eventIds: string[]) => JSON.stringify({ explanation: "Stable", uncertainty: "Limited", eventIds });
+  const result = await completeAssessmentText(async retry => ({
+    stopReason: "end_turn", text: response(retry ? ["a", "b"] : []),
+  }));
+  assert.equal(result, response(["a", "b"]));
+  assert.equal(await completeAssessmentText(async () => ({ stopReason: "end_turn", text: response([]) })), null);
+});
