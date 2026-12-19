@@ -27,5 +27,7 @@ export async function getDashboardAssessmentHistory() {
   const history = await (process.env.NODE_ENV === "development"
     ? getLocalAssessmentHistory()
     : getRegionalAssessmentHistory());
-  return dailyReadings(history, new Date().toISOString().slice(0, 10));
+  // Fill gaps between readings, but never extend the graph past the latest assessment.
+  const latest = history.find(item => item.score != null && !item.generationIncomplete && !item.carriedFrom);
+  return latest ? dailyReadings(history, latest.date) : [];
 }
