@@ -48,12 +48,10 @@ export function RegionalAssessmentPanel({
   assessment,
   history,
   headlines,
-  incompleteDate,
 }: {
   assessment: ConflictAssessment | null;
   history: readonly ConflictAssessment[];
   headlines: ReadonlyMap<string, string>;
-  incompleteDate?: string;
 }) {
   const level = assessment?.level;
   const score = assessment?.score;
@@ -62,9 +60,6 @@ export function RegionalAssessmentPanel({
   const needleAngle = score == null ? (level ? NEEDLE_ANGLES[level] : null) : -90 + score * 18;
   return (
     <div className="grid gap-4">
-      {incompleteDate && <p className="text-sm text-text-secondary">
-        Assessment for <time dateTime={incompleteDate}>{incompleteDate}</time> is unavailable.{assessment && " Showing the last completed reading."}
-      </p>}
       <div className="rounded-lg border border-border bg-surface-dark p-4">
         <div className="mx-auto max-w-64">
           <div role="img" aria-label={`Conflict risk gauge: ${score == null ? level ?? "no reading" : `${score.toFixed(1)} out of 10`}`} className="relative aspect-[2/1]">
@@ -84,17 +79,17 @@ export function RegionalAssessmentPanel({
           </div>
         </div>
         {score != null && <p className="mt-2 text-center font-mono text-4xl font-semibold tabular-nums text-foreground">{score.toFixed(1)}<span className="ml-1 text-base text-text-secondary">/10</span></p>}
-        <p className="mt-1 text-center text-lg font-semibold text-foreground">{level ?? "Assessment unavailable"}</p>
+        <p className="mt-1 text-center text-lg font-semibold text-foreground">{level ?? "Awaiting first assessment"}</p>
         <p className="mt-1 text-center text-xs text-text-secondary">
           {assessment ? <>
-            {assessment.editorialRevision ? "Editorial revision" : <>{change !== null && `${change > 0 ? "+" : ""}${change.toFixed(1)} · `}{assessment.direction} since yesterday</>}
+            {assessment.carriedFrom ? `Score carried forward from ${assessment.carriedFrom}` : assessment.editorialRevision ? "Editorial revision" : <>{change !== null && `${change > 0 ? "+" : ""}${change.toFixed(1)} · `}{assessment.direction} since yesterday</>}
             {" · "}<time dateTime={assessment.date}>{assessment.date}</time> UTC
           </> : "No daily reading is available yet."}
         </p>
         <p className="mt-1 text-center text-xs text-text-muted">Editorial risk index</p>
       </div>
       <AssessmentTrend history={history} />
-      {assessment && (
+      {assessment && !assessment.carriedFrom && (
         <>
           <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">{assessment.explanation}</p>
           <p className="text-sm leading-relaxed text-text-secondary">{assessment.uncertainty}</p>

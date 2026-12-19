@@ -14,7 +14,7 @@ import {
   getSnapshotCounts,
   listPublishedEvents,
 } from "@/lib/public-events";
-import { getLocalAssessmentHistory, getRegionalAssessmentHistory } from "@/lib/regional-assessment-data";
+import { getDashboardAssessmentHistory } from "@/lib/regional-assessment-data";
 import {
   DEFAULT_MAP_LAYER,
   DASHBOARD_MAP_WINDOW,
@@ -54,10 +54,9 @@ export default async function HomePage() {
     listUnderWayExercises(FEED_SIZE),
     loadMapData({ days: DASHBOARD_MAP_WINDOW, layer: DEFAULT_MAP_LAYER }),
     loadTheaterGeo(),
-    process.env.NODE_ENV === "development" ? getLocalAssessmentHistory() : getRegionalAssessmentHistory(),
+    getDashboardAssessmentHistory(),
   ]);
-  const assessment = assessmentHistory.find((reading) => !reading.generationIncomplete) ?? null;
-  const incompleteDate = assessmentHistory[0]?.generationIncomplete ? assessmentHistory[0].date : undefined;
+  const assessment = assessmentHistory[0] ?? null;
   // First paragraph of the Executive Summary as the homepage excerpt.
   const firstParagraph = digest?.sections.executive_summary
     .split(/\n\s*\n/)
@@ -190,7 +189,7 @@ export default async function HomePage() {
         </section>
 
         <Panel title="Risk assessment">
-          <RegionalAssessmentPanel assessment={assessment} history={assessmentHistory} headlines={assessmentHeadlines} incompleteDate={incompleteDate} />
+          <RegionalAssessmentPanel assessment={assessment} history={assessmentHistory} headlines={assessmentHeadlines} />
         </Panel>
 
         <Panel title="Regional map">
