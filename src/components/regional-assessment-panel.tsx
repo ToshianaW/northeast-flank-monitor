@@ -3,6 +3,47 @@ import type { ConflictAssessment } from "@/lib/regional-assessment";
 
 const NEEDLE_ANGLES = { Low: -60, Elevated: 0, High: 60 } as const;
 
+function AssessmentTrend({ history }: { history: readonly ConflictAssessment[] }) {
+  const scored = history.flatMap(({ date, score }) => score == null ? [] : [{ date, score, time: Date.parse(date) }]).reverse();
+  if (!scored.length) return null;
+  const first = scored[0];
+  const last = scored[scored.length - 1];
+  const span = Math.max(last.time - first.time, 86_400_000);
+  const points = scored.map((reading) => ({
+    ...reading, x: scored.length === 1 ? 50 : 2 + 96 * (reading.time - first.time) / span, y: 100 - reading.score * 10,
+  }));
+  return (
+    <figure className="grid gap-2 border-t border-border pt-4">
+      <figcaption className="text-sm font-medium text-foreground">Daily score trend</figcaption>
+      <div className="grid grid-cols-[auto_1fr] gap-x-2">
+        <div aria-hidden="true" className="flex flex-col justify-between text-right font-mono text-xs text-text-muted"><span>10</span><span>5</span><span>0</span></div>
+        <div role="img" aria-label={scored.map(({ date, score }) => `${date}: ${score.toFixed(1)} out of 10`).join("; ")}
+          className="relative aspect-[3/1] border-y border-border">
+          <span aria-hidden="true" className="absolute inset-x-0 top-1/2 border-t border-dashed border-border" />
+          {points.map((point, i) => {
+            const next = points[i + 1];
+            const dx = next ? next.x - point.x : 0;
+            const dy = next ? (next.y - point.y) / 3 : 0;
+            const position = { left: `${point.x}%`, top: `${point.y}%` };
+            return (
+              <div key={point.date} aria-hidden="true">
+                {next && next.time - point.time === 86_400_000 && (
+                  <span className="absolute h-0.5 origin-left bg-orange-400" style={{ ...position, width: `${Math.hypot(dx, dy)}%`, transform: `translateY(-50%) rotate(${Math.atan2(dy, dx)}rad)` }} />
+                )}
+                <span title={`${point.date} · ${point.score.toFixed(1)}/10`} className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-orange-400" style={position} />
+              </div>
+            );
+          })}
+        </div>
+        <div className="col-start-2 flex justify-between pt-1 font-mono text-xs text-text-muted">
+          <time dateTime={first.date}>{first.date.slice(5)}</time>
+          {last !== first && <time dateTime={last.date}>{last.date.slice(5)}</time>}
+        </div>
+      </div>
+    </figure>
+  );
+}
+
 export function RegionalAssessmentPanel({
   assessment,
   history,
@@ -12,6 +53,7 @@ export function RegionalAssessmentPanel({
   history: readonly ConflictAssessment[];
   headlines: ReadonlyMap<string, string>;
 }) {
+  const report = history.find(entry => !entry.carriedFrom);
   const level = assessment?.level;
   const score = assessment?.score;
   const previousScore = assessment && history.find((entry) => Date.parse(assessment.date) - Date.parse(entry.date) === 86_400_000)?.score;
@@ -42,20 +84,24 @@ export function RegionalAssessmentPanel({
         <p className="mt-1 text-center text-xs text-text-secondary">
           {assessment ? <>
             <time dateTime={assessment.date}>{assessment.date}</time> UTC
-            {assessment.editorialRevision ? " · Editorial revision" : change !== null && <>{" · "}{change > 0 ? "+" : ""}{change.toFixed(1)} · {assessment.direction}</>}
+            {assessment.carriedFrom ? " | Score carried forward" : assessment.editorialRevision ? " | Editorial revision" : <>
+              {change !== null && ` | ${change > 0 ? "+" : ""}${change.toFixed(1)}`} | {assessment.direction}
+            </>}
           </> : "No daily reading is available yet."}
         </p>
         <p className="mt-1 text-center text-xs text-text-muted">Editorial risk index</p>
       </div>
-      {assessment && (
+      <AssessmentTrend history={history} />
+      {report && (
         <>
-          <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">{assessment.explanation}</p>
-          <p className="text-sm leading-relaxed text-text-secondary">{assessment.uncertainty}</p>
+          {assessment?.carriedFrom && <h3 className="text-sm font-medium">Latest assessment | <time dateTime={report.date}>{report.date}</time> UTC</h3>}
+          <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">{report.explanation}</p>
+          <p className="text-sm leading-relaxed text-text-secondary">{report.uncertainty}</p>
           {headlines.size > 0 && (
             <details className="border-t border-border pt-3">
               <summary className="cursor-pointer text-sm font-medium">Events behind this assessment</summary>
               <ul className="mt-2 grid gap-2 text-sm">
-                {assessment.eventIds.map((id) => headlines.has(id) && (
+                {report.eventIds.map((id) => headlines.has(id) && (
                   <li key={id}><Link className="link" href={`/events/${id}`}>{headlines.get(id)}</Link></li>
                 ))}
               </ul>

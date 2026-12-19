@@ -62,7 +62,7 @@ export default async function HomePage() {
     .split(/\n\s*\n/)
     .find((p) => p.trim() !== "");
   const digestExcerpt = firstParagraph ? stripDigestRefs(firstParagraph) : undefined;
-  const assessmentHeadlines = await listPublishedEventHeadlines(assessment?.eventIds ?? []);
+  const assessmentHeadlines = await listPublishedEventHeadlines(assessmentHistory.find(entry => !entry.carriedFrom)?.eventIds ?? []);
 
   const stats: Array<{ label: string; value: number; icon: LucideIcon; tone: ToneClass }> = [
     { label: "Verified events", value: counts.verifiedEvents, icon: BadgeCheck, tone: "tone-operational" },
