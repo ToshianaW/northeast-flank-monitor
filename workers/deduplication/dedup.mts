@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import Anthropic from "@anthropic-ai/sdk";
 import pg from "pg";
+import { postgresConfig } from "@/lib/postgres-config";
 import { getPool } from "@/lib/db";
 import { mergeEventInto } from "@/lib/review";
 import { setOutput } from "../lib/ci.mjs";
@@ -62,7 +63,7 @@ const noAiSources = new Set([
   ...collector.listings.filter((l) => l.no_ai_processing).map((l) => l.source),
 ]);
 
-const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const client = new pg.Client(postgresConfig(process.env.DATABASE_URL));
 await client.connect();
 const anthropic = noModel ? null : new Anthropic();
 

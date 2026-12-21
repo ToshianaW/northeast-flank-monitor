@@ -49,7 +49,8 @@ jobs:
       - name: Collect
         id: collect
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.AIVEN_DATABASE_URL || secrets.DATABASE_URL }}
+          AIVEN_CA_BASE64: ${{ secrets.AIVEN_CA_BASE64 }}
         run: npm run collect -- --ci
 
       # Runs when the collector tried every source, even if some failed (fewer than half:
@@ -59,7 +60,8 @@ jobs:
         if: ${{ !cancelled() && steps.collect.outputs.completed == 'true' }}
         env:
           # The extractor reads the pooled variable (src/lib/db.ts); the direct URL works for it.
-          DATABASE_URL_POOLED: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_POOLED: ${{ secrets.AIVEN_DATABASE_URL || secrets.DATABASE_URL }}
+          AIVEN_CA_BASE64: ${{ secrets.AIVEN_CA_BASE64 }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           # $0.30 per run, and at most $0.60 in any rolling 24 hours (workers/extractor/budget.mts).
@@ -73,7 +75,8 @@ jobs:
         id: dedup
         if: ${{ !cancelled() && steps.extract.outputs.completed == 'true' && steps.extract.outputs.stop_reason != 'ERROR' }}
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.AIVEN_DATABASE_URL || secrets.DATABASE_URL }}
+          AIVEN_CA_BASE64: ${{ secrets.AIVEN_CA_BASE64 }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           # $0.005 per run (room for two judge calls at the worst-case estimate); past it, borderline
@@ -94,7 +97,8 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         env:
-          DATABASE_URL_POOLED: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_POOLED: ${{ secrets.AIVEN_DATABASE_URL || secrets.DATABASE_URL }}
+          AIVEN_CA_BASE64: ${{ secrets.AIVEN_CA_BASE64 }}
         run: npm run spend:report -- --ci
 
       - name: Job summary

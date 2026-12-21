@@ -5,6 +5,7 @@
  * see the uncommitted test rows without any change to production code.
  */
 import { existsSync } from "node:fs";
+import { postgresConfig } from "./postgres-config";
 import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from "pg";
 
 if (!process.env.DATABASE_URL_POOLED && existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -37,7 +38,7 @@ export async function openRollbackDb(
 ): Promise<RollbackDb> {
   const connectionString = process.env.DATABASE_URL_POOLED;
   if (!connectionString) throw new Error("DATABASE_URL_POOLED is not set (see .env.example).");
-  const pool = new Pool({ connectionString, max: 1 });
+  const pool = new Pool({ ...postgresConfig(connectionString), max: 1 });
   const client = await pool.connect();
   await client.query(options.repeatableRead ? "BEGIN ISOLATION LEVEL REPEATABLE READ" : "BEGIN");
   await client.query("SET CONSTRAINTS ALL IMMEDIATE");
@@ -96,7 +97,7 @@ export async function openRollbackDb(
       await client.query("ROLLBACK");
       client.release();
       await pool.end();
-      return new Pool({ connectionString, max: 1 });
+      return new Pool({ ...postgresConfig(connectionString), max: 1 });
     },
   };
 }

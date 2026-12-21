@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import pg from "pg";
+import { postgresConfig } from "@/lib/postgres-config";
 import {
   BORDERLINE_SIMILARITY,
   classifyPair,
@@ -78,7 +79,7 @@ test("isNoAiOnly: every supporting source must be flagged", () => {
   assert.equal(isNoAiOnly(null, flagged), false);
 });
 
-const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const client = new pg.Client(postgresConfig(process.env.DATABASE_URL));
 await client.connect();
 after(() => client.end());
 const { rows: [ready] } = await client.query<{ ok: boolean }>(

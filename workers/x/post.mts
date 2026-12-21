@@ -12,6 +12,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import pg from "pg";
+import { postgresConfig } from "@/lib/postgres-config";
 import { processXQueue, xSettingsFromEnv } from "@/lib/x-queue";
 
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -34,7 +35,7 @@ if (args.post && process.env.X_POSTING_ENABLED !== "true") {
 }
 const live = args.post && settings.enabled;
 
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL_POOLED });
+const db = new pg.Client(postgresConfig(process.env.DATABASE_URL_POOLED));
 await db.connect();
 const r = await processXQueue(db, {
   live,

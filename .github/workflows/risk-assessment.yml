@@ -26,6 +26,7 @@ jobs:
       - run: npm ci
       - name: Save regional risk assessment
         env:
-          DATABASE_URL_POOLED: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_POOLED: ${{ secrets.AIVEN_DATABASE_URL || secrets.DATABASE_URL }}
+          AIVEN_CA_BASE64: ${{ secrets.AIVEN_CA_BASE64 }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node --import tsx --conditions=react-server workers/assessment/generate.mts --publish

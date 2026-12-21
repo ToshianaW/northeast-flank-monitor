@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import pg from "pg";
+import { postgresConfig } from "@/lib/postgres-config";
 import { REVIEW_MAX_AGE_HOURS } from "@/lib/review-freshness";
 import { setOutput } from "../lib/ci.mjs";
 import {
@@ -112,7 +113,7 @@ for (const feed of config.feeds) {
 const http = new HttpClient(config.user_agent, config.request_timeout_ms, config.per_host_interval_ms);
 const since = new Date(Date.now() - REVIEW_MAX_AGE_HOURS * 3600_000);
 
-const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const client = new pg.Client(postgresConfig(process.env.DATABASE_URL));
 await client.connect();
 
 const { rows: registry } = await client.query<RegistryRow>(

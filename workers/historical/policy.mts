@@ -5,6 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import pg from "pg";
+import { postgresConfig } from "@/lib/postgres-config";
 import { domainOf } from "../collector/store.mjs";
 import type { DomainPolicy } from "./verify.mjs";
 
@@ -26,7 +27,7 @@ export async function loadPolicy(
 ): Promise<{ config: CollectorConfig; policy: DomainPolicy; blockedDomains: string[] }> {
   const config = JSON.parse(readFileSync(`${repoRoot}data/sources/collector.json`, "utf8")) as CollectorConfig;
 
-  const db = new pg.Client({ connectionString });
+  const db = new pg.Client(postgresConfig(connectionString));
   await db.connect();
   const { rows: registry } = await db.query<{ name: string; home_url: string | null; tier: number | null }>(
     "SELECT name, home_url, tier FROM sources",
